@@ -9,15 +9,16 @@ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gem
 method:'POST',
 headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
-generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingBudget:0},maxOutputTokens:500},
+generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingBudget:0}},
 contents:[{parts:[
 {text:`Read this Zimbabwe house floor plan. Reply ONLY JSON: {"length_m":0,"width_m":0,"wall_height_m":2.7,"rooms":0,"windows":0,"doors":0,"roof_type":"gable","notes":""} Estimate from dimensions shown. Count rooms, windows, doors.`},
 {inlineData:{mimeType:m[1],data:m[2]}}
 ]}]
 })});
 const j=await r.json();
-if(!r.ok)return res.status(500).json({error:j.error?.message||'Gemini error'});
+if(!r.ok)return res.status(200).json({length_m:0,width_m:0,wall_height_m:2.7,rooms:0,windows:0,doors:0,roof_type:'gable',notes:'ERROR: '+(j.error?.message||JSON.stringify(j))});
 const t=j.candidates?.[0]?.content?.parts?.[0]?.text||'{}';
-return res.status(200).json(JSON.parse(t));
-}catch(e){return res.status(500).json({error:e.message});}
+try{return res.status(200).json(JSON.parse(t));}
+catch(e){return res.status(200).json({length_m:0,width_m:0,notes:'BAD JSON: '+t.slice(0,300)});}
+}catch(e){return res.status(200).json({length_m:0,width_m:0,notes:'ERROR: '+e.message});}
 }
