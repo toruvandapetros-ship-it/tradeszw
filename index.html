@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>BuildSmart BOQ Zimbabwe USD</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+body{font-family:Arial;margin:0;background:#f4f6f8}header{background:#0b2a4a;color:#fff;padding:20px;text-align:center}
+.wrap{max-width:920px;margin:auto;padding:15px}.card{background:#fff;padding:18px;margin:14px 0;border-radius:14px;box-shadow:0 2px 8px #0002}
+input,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:9px;box-sizing:border-box}
+button{background:#f59e0b;color:#fff;font-weight:bold;border:0;font-size:16px}.green{background:#16a34a}.dark{background:#0b2a4a}
+label{display:block;padding:10px;background:#eef4ff;margin:6px 0;border-radius:9px}label input{width:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #ddd;padding:8px;text-align:left}
+.lock{filter:blur(8px);pointer-events:none;user-select:none}img{max-width:100%;border-radius:10px}
+.tabs{display:flex;gap:6px}.tabs button{font-size:14px;padding:10px 4px}
+.bar{background:#e5e7eb;height:18px;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
+@media print{header,button,.no-print{display:none!important}.card{box-shadow:none}.lock{display:none}}
+</style></head>
+    <body>
+      <header>
+        <h1>🏗️ BuildSmart</h1>
+        <p>Upload Plan • Auto Read • BOQ Zimbabwe • USD Only</p>
+      </header>
+      <div class="wrap">
+        <div class="card no-print">
+          <h2>1. Upload House Plan</h2>
+          <input id="client" placeholder="Client name">
+          <input id="town" placeholder="Town e.g. Harare">
+          <input type="file" id="plan" accept="image/*,.pdf">
+          <div id="preview">
+          </div>
+          <button onclick="readPlan()">🤖 Read My Plan Automatically</button>
+          <p id="status">
+          </p>
+          <div id="confirmBox" style="display:none">
+            <h3>System Detected - Confirm Measurements</h3>
+            <label>House Length (m)<input id="L" type="number" step="0.01">
+            </label>
+            <label>House Width (m)<input id="W" type="number" step="0.01">
+            </label>
+            <label>Wall Height (m)<input id="H" type="number" step="0.01" value="3">
+            </label>
+            <label>Roof Pitch Factor 1.15 / 1.30 / 1.45<input id="pitch" type="number" step="0.05" value="1.30">
+            </label>
+            <div id="roomsDetected">
+            </div>
+            <p id="confidence">
+            </p>
+            <button class="green" onclick="confirmPlan()">✅ Measurements Correct</button>
+          </div>
+        </div>
+        <div class="card no-print">
+          <h2>2. Calculate BOQ For Only:</h2>
+          <label>
+            <input type="checkbox" id="brick"> Brickwork / Builder</label>
+            <label>
+              <input type="checkbox" id="roof" checked> Roofing</label>
+              <label>
+                <input type="checkbox" id="tile" checked> Tiling</label>
+                <label>
+                  <input type="checkbox" id="paint"> Painting</label>
+                  <label>
+                    <input type="checkbox" id="ceiling" checked> Ceiling</label>
+                    <label>
+                      <input type="checkbox" id="plumb"> Plumbing</label>
+                      <label>
+                        <input type="checkbox" id="elec"> Electrical</label>
+                        <label>
+                          <input type="checkbox" id="full"> Full House - All Trades</label>
+                        </div>
+                        <div class="card">
+                          <h2>3. BOQ Report</h2>
+                          <button class="no-print" onclick="calc()">Calculate Selected BOQ</button>
+                          <div id="summary">
+                          </div>
+                          <div class="tabs no-print">
+                            <button class="dark" onclick="showTab('report')">Priced Bill</button>
+                            <button class="dark" onclick="showTab('programme')">Programme</button>
+                            <button class="dark" onclick="showTab('cashflow')">Cash Flow</button>
+                          </div>
+                          <div id="report" class="lock">
+                          </div>
+                          <div id="programme" class="lock" style="display:none">
+                          </div>
+                          <div id="cashflow" class="lock" style="display:none">
+                          </div>
+                          <div class="no-print">
+                            <p>
+                              <b>Fee:</b> 1 trade $25 | 2 trades $50 | 3 trades $75 | 4+ trades $100</p>
+                              <input id="email" placeholder="Email">
+                              <input id="phone" placeholder="EcoCash USD 077...">
+                              <button class="green" onclick="pay()">Pay Paynow USD & Unlock</button>
+                              <input id="code" placeholder="Unlock code">
+                              <button class="dark" onclick="unlock()">Unlock With Code</button>
+                              <button onclick="downloadPDF()">Download PDF Report</button>
+                            </div>
+                          </div>
+                        </div>
+                        <script>
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=id=>document.getElementById(id),money=n=>'$'+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+let confirmed=false,paid=false,fee=75,lastTotal=0,savedKey='';
+const db=supabase.createClient('https://ahptuqtfgsswchrgmppo.supabase.co','sb_publishable_kkN5LgW7bXFemgEI9VRqVA_2s82im8h');
+let P={brick:.12,cement:14,sand:25,brickLabour:6,ibr:7,timber:3.2,nails:5,ridge:8,gutter:6,roofLabour:8,tiles:8.53,adhesive:6,grout:3,tileLabour:8,paint:7.25,primer:6,paintLabour:3,rhino:12,channel:2,angle:1.5,skim:16,ceilingLabour:8,plumbMat:450,plumbLabour:250,elecMat:380,elecLabour:220};
+
+async function loadPrices(){try{let{data,error}=await db.from('prices').select('*');if(error)throw error;(data||[]).forEach(x=>{let k=String(x.material).toLowerCase().trim();if(P[k]!==undefined)P[k]=+x.price_usd});}catch(e){}}
+loadPrices();
+
+function showTab(id){['report','programme','cashflow'].forEach(x=>$(x).style.display=x===id?'block':'none')}
+
+async function saveProject(total,L,W){
+ let names=[['brick','Brickwork'],['roof','Roofing'],['tile','Tiling'],['paint','Painting'],['ceiling','Ceiling'],['plumb','Plumbing'],['elec','Electrical']].filter(x=>$(x[0]).checked||$('full').checked).map(x=>x[1]).join(', ');
+ let key=($('client').value+'|'+$('town').value+'|'+L+'|'+W+'|'+names+'|'+fee).toLowerCase();
+ if(key===savedKey)return; savedKey=key;
+ let{error}=await db.from('projects').insert({client_name:$('client').value||'Client',town:$('town').value||'',length_m:L,width_m:W,trades:names,fee:fee,status:'pending'});
+ if(error){savedKey='';return}
+ await db.from('profiles').insert({name:$('client').value||'Client',town:$('town').value||'',email:$('email').value||'',phone:$('phone').value||''});
+}
+function confirmPlan(){if(!$('L').value||!$('W').value)return alert('Length/width missing');confirmed=true;alert('Confirmed. Tick trades and Calculate');calc()}
+
+async function readPlan(){
+ const f=$('plan').files[0];if(!f)return alert('Upload plan first');
+ $('status').textContent='Reading plan... wait';let image=null,pdfText='';
+ if(f.type==='application/pdf'){
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  for(let i=1;i<=Math.min(pdf.numPages,3);i++){
+   const page=await pdf.getPage(i),tc=await page.getTextContent();
+   pdfText+=tc.items.map(x=>x.str).join(' ')+' ';
+   const vp=page.getViewport({scale:2}),c=document.createElement('canvas');
+   c.width=vp.width;c.height=vp.height;
+   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+   image=c.toDataURL('image/jpeg',.85);$('preview').innerHTML=`<img src="${image}">`;
+  }
+ }else{
+  image=await new Promise(r=>{let fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+  $('preview').innerHTML=`<img src="${image}">`;
+ }
+ try{
+  const res=await fetch('/api/read-plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,pdfText})});
+  const d=await res.json();if(d.error)throw 0;
+  $('L').value=d.length_m||'';$('W').value=d.width_m||'';$('H').value=d.wall_height_m||3;
+  $('roomsDetected').innerHTML='<b>Rooms:</b><br>'+(d.rooms||[]).map(r=>`${r.name}: ${r.length_m}x${r.width_m}m`).join('<br>');
+  $('confidence').innerHTML=`Confidence <b>${d.confidence}%</b><br>Doors ${d.doors} Windows ${d.windows} Roof ${d.roof_type}<br>${d.unclear||''}`;
+  $('confirmBox').style.display='block';
+  $('status').textContent=d.confidence>=70?'Plan read. Confirm below.':'Low confidence, check carefully.';
+ }catch(e){$('confirmBox').style.display='block';$('status').textContent='AI server not connected / plan unclear. Enter length x width manually.'}
+}
+
+function calc(){
+ if(!confirmed)return alert('Upload plan and confirm measurements first');
+ let L=+$('L').value,W=+$('W').value,H=+$('H').value,pitch=+$('pitch').value;
+ let floor=L*W,roofArea=floor*pitch,wall=2*(L+W)*H*.85,rows=[],trades=0,full=$('full').checked,tradeTotals={};
+ const add=(t,i,q,u,r)=>{rows.push({t,i,q:+q.toFixed(2),u,r,a:q*r});tradeTotals[t]=(tradeTotals[t]||0)+q*r};
+ if($('brick').checked||full){trades++;let bricks=wall*55;add('Brickwork','Bricks +5%',bricks*1.05,'pcs',P.brick);add('Brickwork','Cement',bricks/350,'bags',P.cement);add('Brickwork','River Sand',wall*.06,'m³',P.sand);add('Brickwork','Builder Labour',wall,'m²',P.brickLabour)}
+ if($('roof').checked||full){trades++;add('Roofing','IBR Sheets',roofArea/.686,'m',P.ibr);add('Roofing','Timber',roofArea*2.2,'m',P.timber);add('Roofing','Ridge',L,'m',P.ridge);add('Roofing','Gutters',2*(L+W),'m',P.gutter);add('Roofing','Nails',roofArea*.08,'kg',P.nails);add('Roofing','Labour',roofArea,'m²',P.roofLabour)}
+ if($('tile').checked||full){trades++;add('Tiling','Tiles +10%',floor*1.1,'m²',P.tiles);add('Tiling','Adhesive',floor/4,'bags',P.adhesive);add('Tiling','Grout',floor/15,'bags',P.grout);add('Tiling','Labour',floor,'m²',P.tileLabour)}
+ if($('paint').checked||full){trades++;let a=wall*2;add('Painting','Primer',a/10,'L',P.primer);add('Painting','Paint 2 coats',a*2/10,'L',P.paint);add('Painting','Labour',a,'m²',P.paintLabour)}
+ if($('ceiling').checked||full){trades++;add('Ceiling','Rhino Boards',floor/3.6*1.05,'boards',P.rhino);add('Ceiling','U Channel',floor*1.2,'m',P.channel);add('Ceiling','L Angle',2*(L+W),'m',P.angle);add('Ceiling','Skimlite',floor/20,'bags',P.skim);add('Ceiling','Labour',floor,'m²',P.ceilingLabour)}
+ if($('plumb').checked||full){trades++;add('Plumbing','Materials Package',1,'lot',P.plumbMat);add('Plumbing','Labour',1,'lot',P.plumbLabour)}
+ if($('elec').checked||full){trades++;add('Electrical','Materials Package',1,'lot',P.elecMat);add('Electrical','Labour',1,'lot',P.elecLabour)}
+ if(!trades)return alert('Tick at least 1 trade');
+ fee=Math.min(trades,4)*25;
+ let sub=rows.reduce((s,x)=>s+x.a,0);lastTotal=sub;saveProject(sub,L,W);
+
+ $('summary').innerHTML=`<h3>BuildSmart BOQ Report</h3><p><b>${$('client').value||'Client'}</b> - ${$('town').value||''}<br>Floor ${floor.toFixed(1)}m² | Roof ${roofArea.toFixed(1)}m² | Walls ${wall.toFixed(1)}m² | Trades ${trades}</p><p>BOQ Total <b>${paid?money(sub):'🔒 Locked - Pay to Unlock'}</b> | Report Fee <b>$${fee}</b></p>`;
+
+ let n=0,lastTrade='';
+ $('report').innerHTML='<h3>Priced Bill of Quantities</h3><table><tr><th>No</th><th>Item</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Amount</th></tr>'+
+ rows.map(x=>{if(x.t!==lastTrade){n++;lastTrade=x.t;return `<tr><td colspan="6"><b>${n}.0 ${x.t} - ${money(tradeTotals[x.t])}</b></td></tr><tr><td>${n}.1</td><td>${x.i}</td><td>${x.q}</td><td>${x.u}</td><td>${money(x.r)}</td><td>${money(x.a)}</td></tr>`}return `<tr><td></td><td>${x.i}</td><td>${x.q}</td><td>${x.u}</td><td>${money(x.r)}</td><td>${money(x.a)}</td></tr>`}).join('')+
+ `</table><h3>Total: ${paid?money(sub):'Locked'}</h3><p>Zimbabwe hardware prices, confirm before buying.</p>`;
+
+ // Programme like SmartQS
+ let weeks={Brickwork:4,Roofing:2,Ceiling:2,Plumbing:1,Electrical:1,Tiling:2,Painting:1};
+ let order=['Brickwork','Roofing','Ceiling','Plumbing','Electrical','Tiling','Painting'].filter(t=>tradeTotals[t]);
+ let start=1,progRows='',totalWeeks=0;
+ order.forEach(t=>{let d=Math.max(1,Math.round(weeks[t]*(floor/60)));totalWeeks+=d;progRows+=`<tr><td>${t}</td><td>Week ${start} - ${start+d-1}</td><td>${d} weeks</td></tr>`;start+=d});
+ $('programme').innerHTML=`<h3>Construction Programme</h3><p>Estimated duration: <b>${totalWeeks} weeks</b> for selected trades, normal weather, materials on site.</p><table><tr><th>Stage</th><th>When</th><th>Duration</th></tr>${progRows}</table><p>Order: Brickwork first, Roofing second, services before Tiling/Painting last.</p>`;
+
+ // Cash Flow like SmartQS
+ let cum=0;
+ $('cashflow').innerHTML=`<h3>Cash Flow / Stage Payments</h3><p>Do not pay builder full amount upfront. Pay per completed stage:</p><table><tr><th>Stage</th><th>%</th><th>Pay</th><th>Cumulative</th></tr>`+
+ order.map(t=>{let pct=tradeTotals[t]/sub*100;cum+=tradeTotals[t];return `<tr><td>${t}</td><td>${pct.toFixed(1)}%</td><td>${money(tradeTotals[t])}</td><td>${money(cum)}</td></tr>`}).join('')+
+ `</table><p><b>Total to carry: ${money(sub)}</b><br>Busiest stage: <b>${order.reduce((a,b)=>tradeTotals[a]>tradeTotals[b]?a:b)}</b> ${money(Math.max(...Object.values(tradeTotals)))}</p>`+
+ order.map(t=>`<p>${t} ${(tradeTotals[t]/sub*100).toFixed(0)}%</p><div class="bar"><i style="width:${tradeTotals[t]/sub*100}%"></i></div>`).join('');
+
+ ['report','programme','cashflow'].forEach(id=>$(id).classList.toggle('lock',!paid));
+}
+async function pay(){calc();try{let r=await fetch('/api/paynow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:fee,email:$('email').value,phone:$('phone').value})});let j=await r.json();if(j.url)location.href=j.url;else alert('Paynow not connected yet')}catch(e){alert('Paynow not connected yet')}}
+function unlock(){if($('code').value.trim().toUpperCase()==='PAID'){paid=true;calc();alert('Unlocked')}else alert('Payment not verified')}
+function downloadPDF(){if(!paid)return alert('Pay and unlock first');window.print()}
+</script></body>
+                      </html>
