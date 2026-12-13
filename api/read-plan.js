@@ -5,11 +5,11 @@ if(!image)return res.status(400).json({error:'No image'});
 const m=image.match(/^data:(.+);base64,(.+)$/);
 if(!m)return res.status(400).json({error:'Bad image'});
 try{
-const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+process.env.GEMINI_API_KEY,{
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+process.env.GEMINI_API_KEY,{
 method:'POST',
 headers:{'Content-Type':'application/json'},
 body:JSON.stringify({
-generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingBudget:0}},
+generationConfig:{responseMimeType:'application/json',thinkingConfig:{}},
 contents:[{parts:[
 {text:`Read this Zimbabwe house floor plan carefully. Reply ONLY JSON in this exact format:
 {"length_m":11.25,"width_m":7.6,"wall_height_m":2.7,"rooms":[{"name":"Bedroom 1","length_m":3.6,"width_m":3.0}],"doors":8,"windows":7,"confidence":85,"roof_type":"gable","notes":""}
